@@ -2377,6 +2377,7 @@
   }
 
   var testQueue = [], testPos = 0, testShowAns = false, testGot = 0, testTotal = 0;
+  var testImgText = {}; // 纯图片题：AI 把题图读成文字题目后缓存，避免每次复习重复识别
   function renderReviewTest(box) {
     var all = getQ();
     if (!all.length) {
@@ -2411,12 +2412,18 @@
     var s = SUBJECTS[q.subject] || SUBJECTS.chinese;
     var st = reviewStatus(q);
     var qt = QTYPES[qtypeOf(q)];
+    var shownQ = questionForTest(q);
+    var rawText = String(q.text || '').trim();
+    // 只有图片的题（题干是占位符/太短）：复习时先把题图转成文字来「问」，不直接摊开原图
+    var needImgText = !!q.image && (rawText.length < 8 || /图片题目|^\s*第\s*\d+\s*题[：:、.]?\s*$/.test(rawText));
     box.innerHTML = '<div class="card test-card">' +
       '<div class="test-progress"><span>第 ' + (testPos+1) + ' / ' + testTotal + ' 题</span><div class="bar"><i style="width:' + Math.round(testPos/testTotal*100) + '%"></i></div>' +
         '<span class="subj-tag ' + s.cls + '">' + s.name + '</span><span class="qtype-tag">' + qt.name + '</span></div>' +
       '<div style="font-size:12px;color:var(--muted);">解题过程和答案都要写，**两项都对才算通过**；错了要再做一遍，并给你几道类似题练手。</div>' +
-      '<div class="test-q">' + escapeHtml(questionForTest(q)) + '</div>' +
-      (q.image ? '<img class="preview-img" src="' + q.image + '" alt="题目">' : '') +
+      '<div class="test-q" id="t-question">' + (needImgText ? 'AI 正在把题图读成文字题目，马上问你…' : escapeHtml(shownQ)) + '</div>' +
+      (q.image ? '<div style="margin:-8px 0 14px;">' +
+        '<button type="button" id="t-img-btn" style="font-size:11px;padding:5px 11px;border-radius:999px;background:rgba(255,209,102,.10);border:1px solid rgba(255,209,102,.35);color:var(--accent);">题目看不清？查看原图</button>' +
+        '<div id="t-img-box" style="display:none;"><img class="preview-img" src="' + q.image + '" alt="题目原图"></div></div>' : '') +
       '<div style="font-size:12px;font-weight:800;color:#7ee0c0;margin:4px 0 6px;">① 解题过程</div>' +
       '<textarea id="t-process" class="answer-input" rows="4" placeholder="写出你的思路和关键步骤，例如：先移项、再合并同类项…"></textarea>' +
       '<div style="font-size:12px;font-weight:800;color:#ffd166;margin:12px 0 6px;">② 答案</div>' +
@@ -2426,6 +2433,37 @@
       '<div id="similar-tip" style="font-size:11px;color:var(--muted);margin-top:8px;"></div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:8px;">记忆曲线：第 ' + (st.step+1) + ' 轮 · ' + (st.days||'已完成') + ' 天间隔</div>' +
     '</div>';
+    // 原图默认收起：复习是「问题目」，不要把整张卷子（可能带答案）直接摊开
+    if (q.image) {
+      $('t-img-btn').addEventListener('click', function () {
+        var b = $('t-img-box'); if (!b) return;
+        var open = b.style.display === 'none';
+        b.style.display = open ? 'block' : 'none';
+        this.textContent = open ? '收起原图' : '题目看不清？查看原图';
+      });
+    }
+    if (needImgText) {
+      if (testImgText[q.id]) {
+        $('t-question').textContent = testImgText[q.id];
+      } else {
+        aiVision(q.image,
+          '请只读取这张图里的【题目】，把题目原文完整转成文字。\n' +
+          '严格只输出题目文字（选项 A/B/C/D 要保留）：不要输出答案、正确选项标记、学生作答、老师批改痕迹、分数、订正内容或任何解释。\n' +
+          '如果图上有多道题，只输出第 1 道。', false)
+          .then(function (txt) {
+            var out = String(txt || '').trim();
+            if (out.length > 3) {
+              testImgText[q.id] = out;
+              var el = $('t-question'); if (el) el.textContent = out;
+            } else {
+              var el2 = $('t-question'); if (el2) el2.textContent = '（没能读出题目文字，可点下方「查看原图」）';
+            }
+          })
+          .catch(function () {
+            var el3 = $('t-question'); if (el3) el3.textContent = '（识图暂时不可用，可点下方「查看原图」）';
+          });
+      }
+    }
     $('t-process').focus();
     $('t-submit').addEventListener('click', function () {
       var proc = ($('t-process').value || '').trim();
@@ -2571,7 +2609,8 @@
     $('sp-body').innerHTML =
       '<div style="font-size:11px;color:' + sb.color + ';font-weight:800;margin-bottom:6px;">' + sb.name + ' · ' + qt.name + '</div>' +
       '<div style="font-size:14px;font-weight:700;line-height:1.6;white-space:pre-wrap;">' + escapeHtml(questionForTest(q)) + '</div>' +
-      (q.image ? '<img src="' + q.image + '" style="max-width:100%;max-height:120px;border-radius:8px;margin-top:10px;" alt="题目图片">' : '') +
+      (q.image ? '<details style="margin-top:8px;"><summary style="font-size:11px;color:var(--accent);cursor:pointer;">题目看不清？查看原图</summary>' +
+        '<img src="' + q.image + '" style="max-width:100%;max-height:120px;border-radius:8px;margin-top:8px;" alt="题目图片"></details>' : '') +
       '<div style="font-size:11px;color:var(--muted);margin-top:8px;">答案不在这里显示，自己想或写下来，AI 批改后会给出标准答案。</div>';
     sp.style.display = 'block';
   }
