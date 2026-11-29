@@ -1854,8 +1854,8 @@
         picked: true
       };
     }).filter(function (x) { return x.t.length > 2; });
-    // 空白卷：清掉 AI 可能凭空编造的错因/思考过程，保留全部题目
-    if (!graded) items.forEach(function (x) { x.why = ''; x.think = ''; x.wrong = false; });
+    // 空白卷：清掉 AI 可能凭空编造的错因/思考过程，但保留 w 标记供「识别出的题目 / 错题」分组
+    if (!graded) items.forEach(function (x) { x.why = ''; x.think = ''; });
     // 只有明确判定为「批改过的卷子」才只留错题；若标记缺失则退回全部，避免误杀成 0 题
     var out = items;
     if (graded) {
