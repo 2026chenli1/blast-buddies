@@ -170,6 +170,31 @@
     border-radius: 16px; padding: 22px;
   }
   .section-title { font-size: 20px; font-weight: 900; margin-bottom: 4px; }
+  /* 两栏布局：左大拍照区 T/P、右窄识别结果 S/G，下排历史区 QZ/ZC */
+  .layout-two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); gap: 16px; align-items: start; }
+  .layout-main, .layout-side, .layout-bottom { min-width: 0; }
+  .layout-bottom { margin-top: 16px; }
+  .layout-side > .card { padding: 16px; }
+  .layout-side .section-title { font-size: 16px; }
+  @media (max-width: 900px) { .layout-two { grid-template-columns: 1fr; } }
+  /* 识别项下方的四个操作 */
+  .item-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .item-acts button { font-size: 11px; padding: 5px 9px; border-radius: 999px; background: rgba(46,196,182,.10); border: 1px solid rgba(46,196,182,.35); color: #7ee0c0; }
+  .item-acts button.sim { background: rgba(255,209,102,.10); border-color: rgba(255,209,102,.4); color: var(--accent); }
+  .item-acts button:hover { filter: brightness(1.25); }
+  .item-acts button.done { background: rgba(46,196,182,.4); color: #08221f; font-weight: 800; }
+  .item-acts button:disabled { opacity: .55; }
+  .mini-item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: rgba(255,255,255,.02); }
+  .mini-item .mi-q { font-size: 13px; font-weight: 700; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .mini-item .mi-a { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+  /* 可收缩展开的分组 */
+  .fold { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  .fold > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.03); list-style: none; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::before { content: '▸ '; color: var(--accent); }
+  .fold[open] > summary::before { content: '▾ '; }
+  .fold-body { padding: 10px 12px; }
+  .fold-hint { font-size: 12px; color: var(--muted); padding: 8px 4px; }
   .section-sub { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .form-row { margin-bottom: 14px; }
@@ -557,6 +582,10 @@
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 20h20L12 2Z"/><path d="M12 2v9M2 20l10-9 10 9"/><path d="M7 15h10"/></svg>
         <span>学习效果图</span>
       </button>
+      <button class="nav-item" id="model-settings" type="button">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.5 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.5 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.36.4.67.74.86.3.17.64.26.98.26H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+        <span>模型设置</span>
+      </button>
       <div class="side-foot">
         <button class="logout-btn" id="logout-btn" type="button">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
@@ -586,6 +615,32 @@
     return fetch(API + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json(); });
   }
+  // ---------- 可选大模型：默认用内置免费智谱，也可选具体模型或填自己的 OpenAI 兼容接口 ----------
+  var MODEL_KEY = 'houkebang_model_v1';
+  var MODEL_DEFAULT = { text: 'auto', vision: 'auto', custom: false, baseUrl: '', apiKey: '', ctext: '', cvision: '' };
+  function getModelCfg() {
+    var c = {};
+    try { c = JSON.parse(localStorage.getItem(MODEL_KEY) || '{}') || {}; } catch (e) {}
+    var out = {};
+    for (var k in MODEL_DEFAULT) if (Object.prototype.hasOwnProperty.call(MODEL_DEFAULT, k))
+      out[k] = c[k] === undefined ? MODEL_DEFAULT[k] : c[k];
+    return out;
+  }
+  function saveModelCfg(c) { localStorage.setItem(MODEL_KEY, JSON.stringify(c)); }
+  // 每次 AI 请求带上当前配置（自定义 Key 只随请求发给后端代理，不写入服务器）
+  function aiCfg() {
+    var c = getModelCfg();
+    return {
+      textModel: c.text, visionModel: c.vision,
+      custom: c.custom === true, baseUrl: c.baseUrl, apiKey: c.apiKey,
+      customText: c.ctext, customVision: c.cvision
+    };
+  }
+  function mergeCfg(extra) {
+    var o = aiCfg();
+    for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+    return o;
+  }
   // 视觉 AI 是否就绪（后端配了密钥）
   var visionReady = false;
   function checkVision() {
@@ -596,7 +651,7 @@
   // 调用后端视觉 AI（真·看图识别数学题）
   // accurate=true：整张试卷/挑错题这类复杂图，用更稳的推理视觉模型，宁可慢几秒也要识别全
   function aiVision(image, prompt, accurate) {
-    return api('/api/hk/vision', 'POST', { image: image, prompt: prompt, accurate: accurate === true }, getToken()).then(function (r) {
+    return api('/api/hk/vision', 'POST', mergeCfg({ image: image, prompt: prompt, accurate: accurate === true }), getToken()).then(function (r) {
       if (!r.ok) throw new Error(r.msg || '视觉 AI 失败');
       return r.text;
     });
@@ -946,6 +1001,45 @@
     setMode('login'); nameInput.value = ''; closeSidebar();
   }
   $('logout-btn').addEventListener('click', logout);
+  $('model-settings').addEventListener('click', openModelSettings);
+  // 可选大模型设置：预设免费智谱模型 + 自定义 OpenAI 兼容接口
+  function openModelSettings() {
+    var c = getModelCfg();
+    var inp = 'width:100%;padding:9px 10px;margin:4px 0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#0d1b2a;color:#eaf4ff;font-size:13px;box-sizing:border-box;';
+    var lab = 'display:block;font-size:12px;font-weight:800;color:#7ee0c0;margin-top:6px;';
+    function opts(list, cur) {
+      return list.map(function (x) { return '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
+    }
+    var html = '<h3 style="margin-top:0">模型设置</h3>' +
+      '<p style="color:var(--muted);font-size:12px;line-height:1.7;">默认用内置<b>免费智谱 GLM</b>，不需要自己申请 Key。也可以指定具体模型，或填入自己的 OpenAI 兼容接口（OpenRouter / 硅基流动 / Gemini / Groq 等）。</p>' +
+      '<label style="' + lab + '">问答模型</label><select id="ms-text" style="' + inp + '">' +
+        opts([['auto','自动（并发竞速，推荐）'],['glm-4.5-flash','glm-4.5-flash（稳、推理强）'],['glm-4.7-flash','glm-4.7-flash（更聪明，常拥挤）'],['glm-4-flash','glm-4-flash（最快）']], c.text) + '</select>' +
+      '<label style="' + lab + '">识别模型</label><select id="ms-vision" style="' + inp + '">' +
+        opts([['auto','自动（试卷用推理版，推荐）'],['glm-4.1v-thinking-flash','glm-4.1v-thinking-flash（准）'],['glm-4v-flash','glm-4v-flash（快）']], c.vision) + '</select>' +
+      '<label style="' + lab + '"><input type="checkbox" id="ms-custom"' + (c.custom ? ' checked' : '') + '> 使用我自己的 API（OpenAI 兼容）</label>' +
+      '<div style="margin-top:8px;">' +
+        '<label style="' + lab + '">Base URL</label><input id="ms-base" style="' + inp + '" placeholder="https://openrouter.ai/api/v1" value="' + escapeHtml(c.baseUrl) + '">' +
+        '<label style="' + lab + '">API Key</label><input id="ms-key" type="password" style="' + inp + '" placeholder="sk-..." value="' + escapeHtml(c.apiKey) + '">' +
+        '<label style="' + lab + '">文本模型名</label><input id="ms-ctext" style="' + inp + '" placeholder="例如 deepseek/deepseek-r1:free" value="' + escapeHtml(c.ctext) + '">' +
+        '<label style="' + lab + '">视觉模型名（可留空，留空则用内置视觉模型）</label><input id="ms-cvision" style="' + inp + '" placeholder="例如 google/gemma-3-27b-it:free" value="' + escapeHtml(c.cvision) + '">' +
+      '</div>' +
+      '<p style="color:var(--muted);font-size:11px;line-height:1.6;">Key 只存在本机浏览器，并随请求发给本站后端代理转发，不会写入服务器。各平台 Key 的获取方式见源码包 README。</p>' +
+      '<div class="modal-btns"><button class="btn gold" id="ms-save" type="button">保存</button><button class="btn" id="ms-cancel" type="button">取消</button></div>';
+    showModal(html);
+    $('ms-cancel').onclick = closeModal;
+    $('ms-save').onclick = function () {
+      var cfg = {
+        text: $('ms-text').value, vision: $('ms-vision').value,
+        custom: $('ms-custom').checked,
+        baseUrl: $('ms-base').value.trim(), apiKey: $('ms-key').value.trim(),
+        ctext: $('ms-ctext').value.trim(), cvision: $('ms-cvision').value.trim()
+      };
+      if (cfg.custom && (!cfg.baseUrl || !cfg.apiKey || !cfg.ctext)) {
+        showSyncTip('自定义接口需要 Base URL、API Key 和文本模型名'); return;
+      }
+      saveModelCfg(cfg); closeModal(); showSyncTip('模型设置已保存');
+    };
+  }
 
   // ---------- 科目（仅用于标记错题 & 雷达图三顶点） ----------
   var SUBJECTS = {
@@ -953,6 +1047,82 @@
     math:    { name: '数学', color: '#4cc9f0', cls: 'subj-math' },
     english: { name: '英语', color: '#2ec4b6', cls: 'subj-english' }
   };
+
+  // ---------- 识别结果：通用的「出类似题 / 加入错题集 语文·数学·英语」四项操作 ----------
+  var orgItems = []; // 错题整理页「识别出的题目」S 区（未入库，等用户选科目）
+  function itemActsHtml(src, idx) {
+    return '<div class="item-acts">' +
+      '<button type="button" class="sim" data-src="' + src + '" data-idx="' + idx + '" data-do="similar">出类似题</button>' +
+      ['chinese','math','english'].map(function (k) {
+        return '<button type="button" data-src="' + src + '" data-idx="' + idx + '" data-do="add" data-subj="' + k + '">加入错题集「' + SUBJECTS[k].name + '」</button>';
+      }).join('') + '</div>';
+  }
+  function itemTextOf(src, it) {
+    if (src === 'hist') return it.text || '';
+    if (src === 'paper') return '第 ' + it.n + ' 题：' + it.t;
+    return it.t || '';
+  }
+  function itemAnsOf(src, it) { return (src === 'hist' ? it.answer : it.a) || ''; }
+  function itemSubjectOf(src, it) { return src === 'hist' ? (SUBJECTS[it.subject] ? it.subject : 'chinese') : (it.s || 'chinese'); }
+  // 事件委托：绑定到 #main，重绘后仍有效
+  function handleItemAction(btn) {
+    var src = btn.getAttribute('data-src');
+    var idx = parseInt(btn.getAttribute('data-idx'), 10);
+    var act = btn.getAttribute('data-do');
+    var arr = src === 'org' ? orgItems : (src === 'paper' ? paperItems : getQ());
+    var it = arr[idx]; if (!it) return;
+    var text = itemTextOf(src, it), ans = itemAnsOf(src, it);
+    if (act === 'add') {
+      var subj = btn.getAttribute('data-subj');
+      addQuestionSilent(text, ans, subj, '', (it.q || it.qtype), { fromItem: true });
+      btn.textContent = '已加入' + SUBJECTS[subj].name;
+      btn.classList.add('done');
+      showSyncTip('已加入「' + SUBJECTS[subj].name + '」错题集');
+      renderQList(); drawPaperHistory();
+      return;
+    }
+    // 出类似题：生成后追加到当前识别结果列表，可继续逐题选科目加入
+    btn.disabled = true; btn.textContent = '生成中…';
+    var qObj = { text: text, answer: ans, subject: itemSubjectOf(src, it), qtype: (it.q || it.qtype || 'other') };
+    generateSimilar(qObj, 3).then(function (items) {
+      btn.disabled = false; btn.textContent = '出类似题';
+      if (!items.length) { showSyncTip('AI 暂时没能生成类似题'); return; }
+      items.forEach(function (x) {
+        var s = x.s === '数学' ? 'math' : (x.s === '英语' ? 'english' : 'chinese');
+        var t = { n: '类似', t: x.t, s: s, q: (QTYPE_MAP[x.q] || 'other'), a: x.a, why: '', think: '', picked: true };
+        if (src === 'org') orgItems.push(t); else paperItems.push(t);
+      });
+      showSyncTip('已生成 ' + items.length + ' 道类似题');
+      redrawItems(src === 'org' ? 'org' : 'paper');
+    });
+  }
+  function redrawItems(src) {
+    if (src === 'org') drawOrgItems();
+    else if (src === 'paper') drawPaperResult();
+  }
+  function miniItemHtml(src, idx, it) {
+    var sb = SUBJECTS[itemSubjectOf(src, it)] || SUBJECTS.chinese;
+    return '<div class="mini-item">' +
+      '<div class="mi-q"><span class="subj-tag ' + sb.cls + '">' + sb.name + '</span> ' +
+        escapeHtml(itemTextOf(src, it).slice(0, 160)) + '</div>' +
+      (itemAnsOf(src, it) ? '<div class="mi-a">答案解析：' + escapeHtml(itemAnsOf(src, it).slice(0, 160)) + '</div>' : '') +
+      (it.why ? '<div class="mi-a" style="color:#ff9b9b">错在哪：' + escapeHtml(it.why.slice(0, 140)) + '</div>' : '') +
+      (it.think ? '<div class="mi-a">思考过程：' + escapeHtml(it.think.slice(0, 160)) + '</div>' : '') +
+      itemActsHtml(src, idx) + '</div>';
+  }
+  function drawOrgItems() {
+    var box = $('org-items'); if (!box) return;
+    if (!orgItems.length) { box.innerHTML = '<div class="fold-hint">拍一张题图，识别出的题目会列在这里；点下面的科目按钮才收进错题本。</div>'; return; }
+    box.innerHTML = orgItems.map(function (it, i) { return miniItemHtml('org', i, it); }).join('');
+  }
+  function foldHtml(title, body, open) {
+    return '<details class="fold"' + (open ? ' open' : '') + '><summary>' + title + '</summary><div class="fold-body">' + body + '</div></details>';
+  }
+  // 全局事件委托：页面重绘后按钮依然可用
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-do]') : null;
+    if (b) handleItemAction(b);
+  });
 
   // ---------- 视图路由 ----------
   function showView(view) {
@@ -1037,7 +1207,7 @@
   // 不依赖 visionReady 异步标志，避免刚进页面时检测未完成而误走限流通道
   // fast=true：问答走后端并发竞速（聪明模型 2 秒优先窗口，超时立刻用快模型）
   function aiAsk(prompt, fast) {
-    return api('/api/hk/ai/chat', 'POST', { prompt: prompt, fast: fast === true }, getToken()).then(function (r) {
+    return api('/api/hk/ai/chat', 'POST', mergeCfg({ prompt: prompt, fast: fast === true }), getToken()).then(function (r) {
       if (!r.ok) throw new Error(r.msg || 'AI 服务返回失败');
       return String(r.text).replace(/\n{3,}/g, '\n\n').trim();
     }).catch(function () { return freeAI(prompt); });
@@ -1108,7 +1278,8 @@
     var opts = '';
     for (var k in SUBJECTS) { opts += '<option value="' + k + '">' + SUBJECTS[k].name + '</option>'; }
     main.innerHTML =
-      '<div class="welcome"><h1>错题整理</h1><p>拍照或输入题目，AI 在后台自动识别并给出答案，你不用操心。</p></div>' +
+      '<div class="welcome"><h1>错题整理</h1><p>左侧拍照 / 输入，右侧列出识别出的题目，下方是历史错题。</p></div>' +
+      '<div class="layout-two"><div class="layout-main">' +
       '<div class="view-tabs">' +
         '<button class="view-tab' + (orgMode==='photo'?' active':'') + '" data-org="photo" type="button">拍照添加</button>' +
         '<button class="view-tab' + (orgMode==='manual'?' active':'') + '" data-org="manual" type="button">手动输入</button>' +
@@ -1147,7 +1318,13 @@
         '<button class="btn gold" id="m-add" type="button" style="width:100%">添加，AI 自动生成答案</button>' +
         '<div class="inline-msg" id="m-msg"></div>' +
       '</div>' +
-      '<div id="q-list-wrap"></div>';
+      '</div>' +
+      '<div class="layout-side"><div class="card">' +
+        '<div class="section-title">识别出的题目 <span style="color:var(--muted);font-size:12px;font-weight:600;">S</span></div>' +
+        '<div class="section-sub">拍完照，题目会列在这里；每项下面可出类似题，或按语文 / 数学 / 英语加入错题集。</div>' +
+        '<div id="org-items"></div>' +
+      '</div></div></div>' +
+      '<div class="layout-bottom" id="q-list-wrap"></div>';
 
     // tab 切换
     var orgTabs = main.querySelectorAll('[data-org]');
@@ -1176,18 +1353,19 @@
           if (sm) subj = sm[1]==='数学'?'math':(sm[1]==='英语'?'english':'chinese');
           var am = r.match(/答案[：:]\s*([\s\S]+)/);
           if (am) ans = am[1].trim();
-          addQuestionSilent(text, ans, subj, '');
+          orgItems.push({ n: '新', t: text, s: subj, q: 'other', a: ans, picked: true });
+          drawOrgItems();
           $('m-text').value = ''; btn.disabled = false; btn.textContent = '添加，AI 自动生成答案';
-          $('m-msg').textContent = '已添加到「' + SUBJECTS[subj].name + '」错题集'; $('m-msg').className = 'inline-msg ok';
-          renderQList();
+          $('m-msg').textContent = '已列在右侧，点科目按钮收进错题集'; $('m-msg').className = 'inline-msg ok';
         })
         .catch(function () {
-          addQuestionSilent(text, '（AI 暂时不可用，稍后可在问答里再问）', 'chinese', '');
+          orgItems.push({ n: '新', t: text, s: 'chinese', q: 'other', a: '（AI 暂时不可用，稍后可在问答里再问）', picked: true });
+          drawOrgItems();
           $('m-text').value = ''; btn.disabled = false; btn.textContent = '添加，AI 自动生成答案';
-          $('m-msg').textContent = '已保存（AI 暂时忙）'; $('m-msg').className = 'inline-msg ok';
-          renderQList();
+          $('m-msg').textContent = '已列在右侧（AI 暂时忙）'; $('m-msg').className = 'inline-msg ok';
         });
     });
+    drawOrgItems();
     renderQList();
   }
 
@@ -1420,12 +1598,14 @@
         if (sm) subj = sm[1]==='数学'?'math':(sm[1]==='英语'?'english':'chinese');
         var am = r.match(/答案[：:]\s*([\s\S]+)/);
         if (am) ans = am[1].trim();
-        addQuestionSilent(text, ans, subj, image);
-        finishPhoto('已保存（' + SUBJECTS[subj].name + '），AI 已自动出答案');
+        orgItems.push({ n: '识别', t: text, s: subj, q: 'other', a: ans, picked: true });
+        drawOrgItems();
+        finishPhoto('识别完成（' + SUBJECTS[subj].name + '），题目已列在右侧，点科目按钮收进错题集');
       })
       .catch(function () {
-        addQuestionSilent(text, '（AI 暂时不可用，稍后可在问答里再问）', 'chinese', image);
-        finishPhoto('已保存（AI 暂时忙，稍后可再问）');
+        orgItems.push({ n: '识别', t: text, s: 'chinese', q: 'other', a: '（AI 暂时不可用，稍后可在问答里再问）', picked: true });
+        drawOrgItems();
+        finishPhoto('题目已列在右侧（AI 暂时忙），可点科目按钮收进错题集');
       });
   }
   function finishPhoto(msgText) {
@@ -1445,7 +1625,8 @@
   var paperShots = []; // { src, name } 已上传的试卷/学习单截图
   function renderPaper(main) {
     main.innerHTML =
-      '<div class="welcome"><h1>试卷导入</h1><p>考完试、做完学习单，拍下来，AI 自动拆出每道题并加入错题本。</p></div>' +
+      '<div class="welcome"><h1>试卷导入</h1><p>左侧拍照上传，右侧看识别出的题目与错题，下方是之前的常错题与错题。</p></div>' +
+      '<div class="layout-two"><div class="layout-main">' +
       '<div class="card">' +
         '<div class="section-title">上传试卷 / 学习单</div>' +
         '<div class="section-sub">可一次选多张图片。上传后上方会显示每张截图，AI 自动拆题。</div>' +
@@ -1462,7 +1643,17 @@
         '<div class="progress-box" id="paper-progress" style="display:none;"><div class="progress-label" id="paper-label">准备中…</div><div class="progress-bar"><div class="progress-fill" id="paper-fill"></div></div></div>' +
         '<div class="inline-msg" id="paper-msg"></div>' +
       '</div>' +
-      '<div id="paper-result"></div>';
+      '</div>' +
+      '<div class="layout-side"><div class="card">' +
+        '<div class="section-title">识别出的题目与错题 <span style="color:var(--muted);font-size:12px;font-weight:600;">G</span></div>' +
+        '<div class="section-sub">两组都可收缩 / 展开；每项下面可出类似题，或按语文 / 数学 / 英语加入错题集。</div>' +
+        '<div id="paper-groups"></div>' +
+      '</div></div></div>' +
+      '<div class="layout-bottom"><div class="card">' +
+        '<div class="section-title">之前的常错题与错题 <span style="color:var(--muted);font-size:12px;font-weight:600;">ZC</span></div>' +
+        '<div id="paper-history"></div>' +
+      '</div></div>';
+    drawPaperHistory(); drawPaperResult();
     $('paper-zone').addEventListener('click', function () { $('paper-file').click(); });
     $('paper-file').addEventListener('change', function (e) {
       var files = Array.prototype.slice.call(e.target.files || []);
@@ -1775,51 +1966,53 @@
     });
   }
   function drawPaperResult() {
-    var box = $('paper-result'); if (!box) return;
-    if (!paperItems.length) { box.innerHTML = ''; return; }
-    var html = '<div class="card"><div class="section-title">' + (paperGraded ? '挑出的错题' : '识别出的题目') + '</div>' +
-      '<div class="section-sub">' + (paperGraded
-        ? '按圈、勾、叉、订正等批改痕迹只保留做错的题；按题号列出题目要求与 AI 生成的标准答案，默认全选。'
-        : '按题号整理：第几题 → 题目要求 → 标准答案。三科都会给出答案，默认全选。') + '</div>';
-    paperItems.forEach(function (it, i) {
-      var sb = SUBJECTS[it.s] || SUBJECTS.chinese;
-      html += '<div class="pq-item' + (it.picked?'':' off') + '" data-pq="' + i + '">' +
-        '<div class="pq-head">' +
-          '<input type="checkbox" data-pi="' + i + '"' + (it.picked?' checked':'') + ' aria-label="选择第'+escapeHtml(it.n)+'题">' +
-          '<span class="pq-no">第 ' + escapeHtml(it.n) + ' 题</span>' +
-          '<span class="subj-tag ' + sb.cls + '">' + sb.name + '</span>' +
-          '<span class="qtype-tag">' + (QTYPES[it.q]?QTYPES[it.q].name:'其他') + '</span>' +
-        '</div>' +
-        '<div class="pq-line"><span class="pq-lbl">题目要求</span><div class="pq-val">' + fmtAI(escapeHtml(it.t)) + '</div></div>' +
-        (it.why ? '<div class="pq-line"><span class="pq-lbl">错在哪</span><div class="pq-val" style="font-size:12px;color:#ff9b9b">' + fmtAI(escapeHtml(it.why)) + '</div></div>' : '') +
-        (it.think ? '<div class="pq-line"><span class="pq-lbl">思考过程</span><div class="pq-val" style="font-size:12px;color:var(--muted)">' + fmtAI(escapeHtml(it.think)) + '</div></div>' : '') +
-        '<div class="pq-line"><span class="pq-lbl ans">' + (paperGraded ? '答案解析' : '答案') + '</span><div class="pq-val ans">' +
-          (it.a ? fmtAI(escapeHtml(it.a)) : '<span style="color:var(--muted)">AI 未给出答案，可勾选后到「AI 问答」再问</span>') +
-        '</div></div>' +
-      '</div>';
-    });
-    html += '<div class="modal-btns"><button class="btn gold" id="paper-add" type="button">加入错题本</button></div></div>';
-    box.innerHTML = html;
-    var cbs = box.querySelectorAll('[data-pi]');
-    for (var i=0;i<cbs.length;i++) cbs[i].addEventListener('change', function () {
-      var idx = parseInt(this.getAttribute('data-pi'),10);
-      paperItems[idx].picked = this.checked;
-      var item = box.querySelector('[data-pq="' + idx + '"]');
-      if (item) item.classList.toggle('off', !this.checked);
-    });
+    var box = $('paper-groups'); if (!box) return;
+    if (!paperItems.length) {
+      box.innerHTML = '<div class="fold-hint">上传试卷并点「开始识别这些图片」，题目会列在这里。</div>';
+      return;
+    }
+    var qs = [], ws = [];
+    paperItems.forEach(function (it, i) { (it.wrong ? ws : qs).push(i); });
+    function group(idxs) {
+      if (!idxs.length) return '<div class="fold-hint">这一组暂时没有题。</div>';
+      return idxs.map(function (i) { return miniItemHtml('paper', i, paperItems[i]); }).join('');
+    }
+    box.innerHTML =
+      foldHtml('识别出的题目 ' + qs.length + ' 道', group(qs), true) +
+      foldHtml('错题 ' + ws.length + ' 道', group(ws), true) +
+      '<div class="modal-btns"><button class="btn gold" id="paper-add" type="button">按识别科目批量加入错题本</button></div>';
     $('paper-add').addEventListener('click', function () {
       var n = 0;
       paperItems.forEach(function (it) {
-        if (it.picked) {
-          addQuestionSilent('第 ' + it.n + ' 题：' + it.t, it.a, it.s, '', it.q,
-            { why: it.why || '', think: it.think || '', analysis: it.a || '' });
-          n++;
-        }
+        if (!it.picked) return;
+        addQuestionSilent('第 ' + it.n + ' 题：' + it.t, it.a, it.s, '', it.q,
+          { why: it.why || '', think: it.think || '', analysis: it.a || '' });
+        n++;
       });
-      paperItems = []; drawPaperResult();
+      showSyncTip('已批量加入 ' + n + ' 道题');
       this.textContent = '已加入 ' + n + ' 道';
-      var self = this; setTimeout(function () { self.textContent = '加入错题本'; }, 2500);
+      var self = this; setTimeout(function () { self.textContent = '按识别科目批量加入错题本'; }, 2500);
+      renderQList(); drawPaperHistory();
     });
+  }
+  // 下排 ZC：之前的常错题与错题，两组均可收缩展开
+  function drawPaperHistory() {
+    var box = $('paper-history'); if (!box) return;
+    var all = getQ();
+    if (!all.length) { box.innerHTML = '<div class="fold-hint">还没有历史错题。</div>'; return; }
+    var often = [], rest = [];
+    all.forEach(function (q, i) {
+      var tried = q.tries || 0;
+      var bad = tried > 0 && (q.correct || 0) / tried < 0.5;
+      (bad ? often : rest).push(i);
+    });
+    function list(idxs) {
+      if (!idxs.length) return '<div class="fold-hint">这一组暂时没有题。</div>';
+      return idxs.map(function (i) { return miniItemHtml('hist', i, all[i]); }).join('');
+    }
+    box.innerHTML =
+      foldHtml('常错题 ' + often.length + ' 道（答对率不到一半）', list(often), false) +
+      foldHtml('错题 ' + rest.length + ' 道', list(rest), true);
   }
 
   // ---------- 拍照挑错题：AI 从批改过的卷子里找出打叉/画圈/半对/标错的题 ----------
