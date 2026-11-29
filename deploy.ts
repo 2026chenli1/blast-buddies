@@ -1342,6 +1342,25 @@ async function zhipuOnce(key: string, model: string, bodyObj: unknown, timeoutMs
   if (!text) throw new Error('empty response');
   return { text: String(text), model };
 }
+// 用户自填的 OpenAI 兼容接口（OpenRouter / 硅基流动 / Gemini / Groq 等）
+// Key 只随本次请求过来，不落服务器；仅允许 https，避免明文传输密钥
+async function customOpenAI(
+  baseUrl: string, apiKey: string, model: string, messages: unknown[], timeoutMs: number,
+): Promise<ZhipuHit> {
+  if (!/^https:\/\//i.test(baseUrl)) throw new Error('baseUrl must be https');
+  const url = baseUrl.replace(/\/+$/, '') + '/chat/completions';
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({ model, messages }),
+  });
+  const data = await resp.json();
+  const text = data?.choices?.[0]?.message?.content;
+  if (!text) throw new Error('empty response');
+  return { text: String(text), model: 'custom:' + model };
+}
+
 // smart 模型享有 headStartMs 优先窗口（更聪明）；超时后谁先成功就用谁，耗时≈最快的模型
 // perCallMs / hardLimitMs 可按场景调：问答要快，复杂试卷图必须给足时间，否则会识别成 0 题
 async function zhipuRace(
@@ -1713,18 +1732,27 @@ async function handleApi(req: Request, url: URL, connInfo?: Deno.ServeHandlerInf
   }
   if (path === '/api/hk/vision' && req.method === 'POST') {
     const key = Deno.env.get('HK_AI_KEY') || '';
-    if (!key) return jsonResp({ ok: false, msg: '视觉 AI 尚未配置密钥', configured: false }, 503);
     const body = await readBody(req);
     const image = body.image, prompt = body.prompt;
     if (!image || !prompt) return jsonResp({ ok: false, msg: '缺少图片或问题' }, 400);
     // 试卷图（尤其高考数学题）识别要 6–15 秒，超时必须给足，否则会识别成 0 道题
-    const smartVision = Deno.env.get('HK_AI_MODEL') || 'glm-4.1v-thinking-flash';
+    const pickedVision = String(body.visionModel || 'auto');
+    const smartVision = pickedVision !== 'auto' ? pickedVision : (Deno.env.get('HK_AI_MODEL') || 'glm-4.1v-thinking-flash');
     const makeBody = (model: string) => ({ model, messages: [{ role: 'user', content: [
       { type: 'text', text: String(prompt) },
       { type: 'image_url', image_url: { url: String(image) } }
     ]}] });
+    // 用户自填的 OpenAI 兼容视觉模型（失败自动回退内置智谱）
+    const customVision = body.custom === true ? String(body.customVision || '') : '';
+    if (customVision && String(body.apiKey || '')) {
+      try {
+        const hit = await customOpenAI(String(body.baseUrl || ''), String(body.apiKey), customVision, makeBody(customVision).messages, 30000);
+        if (hit) return jsonResp({ ok: true, text: hit.text, model: hit.model });
+      } catch (_) { /* 回退内置模型 */ }
+    }
+    if (!key) return jsonResp({ ok: false, msg: '视觉 AI 尚未配置密钥', configured: false }, 503);
     // 整张试卷 / 挑错题：快版模型在长提示词下会写坏 JSON、还会漏题，改用推理视觉模型求稳
-    if (body.accurate === true) {
+    if (body.accurate === true || pickedVision !== 'auto') {
       for (const model of [smartVision, 'glm-4v-flash']) {
         try {
           const hit = await zhipuOnce(key, model, makeBody(model), 30000);
@@ -1749,13 +1777,29 @@ async function handleApi(req: Request, url: URL, connInfo?: Deno.ServeHandlerInf
   // POST /api/hk/ai/chat { prompt } 或 { messages: [...] }
   if (path === '/api/hk/ai/chat' && req.method === 'POST') {
     const key = Deno.env.get('HK_AI_KEY') || '';
-    if (!key) return jsonResp({ ok: false, msg: 'AI 尚未配置密钥', configured: false }, 503);
     const body = await readBody(req);
     const messages = Array.isArray(body.messages) && body.messages.length
       ? body.messages
       : [{ role: 'user', content: String(body.prompt || '') }];
     if (!messages[0] || !messages[0].content) return jsonResp({ ok: false, msg: '缺少问题' }, 400);
-    const smart = Deno.env.get('HK_AI_TEXT_MODEL') || 'glm-4.5-flash';
+    // 用户自填的 OpenAI 兼容接口：不依赖本站内置 Key，失败自动回退内置智谱
+    const customText = body.custom === true ? String(body.customText || '') : '';
+    if (customText && String(body.apiKey || '')) {
+      try {
+        const hit = await customOpenAI(String(body.baseUrl || ''), String(body.apiKey), customText, messages, 30000);
+        if (hit) return jsonResp({ ok: true, text: hit.text, model: hit.model });
+      } catch (_) { /* 回退内置模型 */ }
+    }
+    if (!key) return jsonResp({ ok: false, msg: 'AI 尚未配置密钥', configured: false }, 503);
+    const pickedText = String(body.textModel || 'auto');
+    const smart = pickedText !== 'auto' ? pickedText : (Deno.env.get('HK_AI_TEXT_MODEL') || 'glm-4.5-flash');
+    // 指定单一模型时直接调用，失败再回退到自动竞速 / 顺序链
+    if (pickedText !== 'auto') {
+      try {
+        const one = await zhipuOnce(key, pickedText, { model: pickedText, messages }, 25000);
+        if (one) return jsonResp({ ok: true, text: one.text, model: one.model });
+      } catch (_) { /* 回退 */ }
+    }
     // 问答（fast）走并发竞速：4.5 聪明版 2 秒优先窗口，超时立刻用先返回的 4-flash
     if (body.fast === true) {
       const hit = await zhipuRace(key, smart, 'glm-4-flash', (model) => ({ model, messages }), 1200);
