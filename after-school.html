@@ -652,7 +652,7 @@
   // accurate=true：整张试卷/挑错题这类复杂图，用更稳的推理视觉模型，宁可慢几秒也要识别全
   function aiVision(image, prompt, accurate) {
     return api('/api/hk/vision', 'POST', mergeCfg({ image: image, prompt: prompt, accurate: accurate === true }), getToken()).then(function (r) {
-      if (!r.ok) throw new Error(r.msg || '视觉 AI 失败');
+      if (!r.ok) { if (/自定义/.test(r.msg || '')) showSyncTip(r.msg); throw new Error(r.msg || '视觉 AI 失败'); }
       return r.text;
     });
   }
@@ -1017,15 +1017,31 @@
       '<label style="' + lab + '">识别模型</label><select id="ms-vision" style="' + inp + '">' +
         opts([['auto','自动（试卷用推理版，推荐）'],['glm-4.1v-thinking-flash','glm-4.1v-thinking-flash（准）'],['glm-4v-flash','glm-4v-flash（快）']], c.vision) + '</select>' +
       '<label style="' + lab + '"><input type="checkbox" id="ms-custom"' + (c.custom ? ' checked' : '') + '> 使用我自己的 API（OpenAI 兼容）</label>' +
+      '<label style="' + lab + '">OpenRouter 免费模型（2026-11-29 实测可用，选中自动填好）</label>' +
+      '<select id="ms-or" style="' + inp + '">' +
+        opts([['','— 不使用 / 保持当前 —'],
+          ['baidu/ernie-5.5-flash-preview:free','文心 ERNIE 5.5 Flash（中文问答，推荐）'],
+          ['nvidia/nemotron-3.5-lightning:free','Nemotron 3.5 Lightning（快）'],
+          ['nvidia/nemotron-3-ultra-550b-a55b:free','Nemotron 3 Ultra 550B（推理强）'],
+          ['particle-ai/particle-1:free','Particle-1（可识图，实测读出高考卷 7、8 两题）'],
+          ['nvidia/nemotron-3.5-super-vl:free','Nemotron 3.5 Super-VL（可识图）']], '') + '</select>' +
+      '<p style="color:#ff9b9b;font-size:11px;line-height:1.6;margin:-4px 0 8px;">注意：deepseek-r1:free、llama-3.3-70b:free、gemma-3-27b:free 均已被 OpenRouter 下架，填了会报错；请选上面的现役模型。</p>' +
       '<div style="margin-top:8px;">' +
         '<label style="' + lab + '">Base URL</label><input id="ms-base" style="' + inp + '" placeholder="https://openrouter.ai/api/v1" value="' + escapeHtml(c.baseUrl) + '">' +
-        '<label style="' + lab + '">API Key</label><input id="ms-key" type="password" style="' + inp + '" placeholder="sk-..." value="' + escapeHtml(c.apiKey) + '">' +
-        '<label style="' + lab + '">文本模型名</label><input id="ms-ctext" style="' + inp + '" placeholder="例如 deepseek/deepseek-r1:free" value="' + escapeHtml(c.ctext) + '">' +
-        '<label style="' + lab + '">视觉模型名（可留空，留空则用内置视觉模型）</label><input id="ms-cvision" style="' + inp + '" placeholder="例如 google/gemma-3-27b-it:free" value="' + escapeHtml(c.cvision) + '">' +
+        '<label style="' + lab + '">API Key</label><input id="ms-key" type="password" style="' + inp + '" placeholder="sk-or-v1-..." value="' + escapeHtml(c.apiKey) + '">' +
+        '<label style="' + lab + '">文本模型名</label><input id="ms-ctext" style="' + inp + '" placeholder="例如 baidu/ernie-5.5-flash-preview:free" value="' + escapeHtml(c.ctext) + '">' +
+        '<label style="' + lab + '">视觉模型名（可留空，留空则用内置视觉模型）</label><input id="ms-cvision" style="' + inp + '" placeholder="例如 particle-ai/particle-1:free" value="' + escapeHtml(c.cvision) + '">' +
       '</div>' +
-      '<p style="color:var(--muted);font-size:11px;line-height:1.6;">Key 只存在本机浏览器，并随请求发给本站后端代理转发，不会写入服务器。各平台 Key 的获取方式见源码包 README。</p>' +
+      '<p style="color:var(--muted);font-size:11px;line-height:1.6;">Key 只存在本机浏览器，并随请求发给本站后端代理转发，不会写入服务器或源码包。各平台 Key 的获取方式见源码包内的《API-Key获取方式.md》。</p>' +
       '<div class="modal-btns"><button class="btn gold" id="ms-save" type="button">保存</button><button class="btn" id="ms-cancel" type="button">取消</button></div>';
     showModal(html);
+    $('ms-or').onchange = function () {
+      var v = this.value; if (!v) return;
+      $('ms-custom').checked = true;
+      $('ms-base').value = 'https://openrouter.ai/api/v1';
+      $('ms-ctext').value = v;
+      $('ms-cvision').value = /particle-1|super-vl/.test(v) ? v : '';
+    };
     $('ms-cancel').onclick = closeModal;
     $('ms-save').onclick = function () {
       var cfg = {
@@ -1210,7 +1226,12 @@
     return api('/api/hk/ai/chat', 'POST', mergeCfg({ prompt: prompt, fast: fast === true }), getToken()).then(function (r) {
       if (!r.ok) throw new Error(r.msg || 'AI 服务返回失败');
       return String(r.text).replace(/\n{3,}/g, '\n\n').trim();
-    }).catch(function () { return freeAI(prompt); });
+    }).catch(function (e) {
+      var m = (e && e.message) || '';
+      // 自定义模型报错时明确告知，不要悄悄换成免 Key 接口返回一段不相干的英文
+      if (/自定义/.test(m)) { showSyncTip(m); return Promise.reject(new Error(m)); }
+      return freeAI(prompt);
+    });
   }
   function freeAI(prompt) {
     var url = 'https://text.pollinations.ai/' + encodeURIComponent(prompt);
@@ -1801,6 +1822,17 @@
     }
     return out;
   }
+  // 识别质量校验：AI 有时把整段解题解析塞进题干、还漏掉后面的题，这时要重拆
+  function paperItemsLookBad(items) {
+    if (!items.length) return true;
+    var bad = 0;
+    items.forEach(function (it) {
+      var t = String(it.t || '');
+      var looksLikeQuestion = /（\s*）|\(\s*\)|[ABCD]\s*[.、]|[?？]\s*$|求|计算|填空|选择|化简/.test(t);
+      if (t.length > 260 || (/因此|所以|综上|由上述|假设|可得|证明|解得|故此|b\(n\)|b_\{n\}/.test(t) && !looksLikeQuestion)) bad++;
+    });
+    return bad >= items.length;
+  }
   function parsePaperJSON(r) {
     var parsed = null;
     var c = String(r).replace(/```json/gi,'').replace(/```/g,'').trim();
@@ -1830,9 +1862,12 @@
       // 只有 AI 明确给出了「看到批改/手写作答」的证据，才认定这张卷子需要只留错题。
       // 空白印刷卷常被误判成 graded=true 并凭空编造错因，这里用 evidence 兜底。
       var ev = String(fv(parsed, 'evidence', ['依据','批改痕迹']) || '').trim();
+      // AI 会编造「已批改」并凭空写错因，所以 evidence 必须是具体的批改/手写作答描述
       var noEvidenceWords = /^(无|没有|未见|none|null|n\/a|空|)$/i.test(ev);
+      var evidenceValid = ev.length >= 4 && !noEvidenceWords &&
+        /红笔|红叉|打叉|画圈|圈出|勾|订正|扣分|批注|波浪线|手写|填写|作答|批改|√|✗|×|等级|分数|旁批|划掉|涂改/.test(ev);
       graded = (parsed.graded === true || parsed.graded === 'true' || parsed.graded === 'True')
-        && !!ev && !noEvidenceWords;
+        && evidenceValid;
     }
     var items = raw.map(function (x, i) {
       var no = String(fv(x, 'n', ['no','num','题号']) || (i+1)).trim();
@@ -1910,15 +1945,20 @@
           new Promise(function (_, rej) { setTimeout(function () { rej(new Error('vision timeout')); }, 90000); })
         ]).then(function (r) {
             var got = parsePaperJSON(r);
-            if (got.length) {
+            if (got.length && !paperItemsLookBad(got)) {
               if (got.graded) paperGraded = true;
               return acc.concat(got);
             }
-            // 主提示词返回 0 题（模型写坏 JSON 或给了空 items）：用极简提示词重试一次
+            // 0 题 / 题干被写成一大段解析 / 漏题：用极简提示词重拆一次
             return aiVision(shot.src, PAPER_PROMPT_SIMPLE, true).then(function (r2) {
-              var got2 = parsePaperJSON(r2);
-              return got2.length ? acc.concat(got2) : ocrFallback();
-            }).catch(ocrFallback);
+              var simple = parsePaperJSON(r2);
+              if (simple.length) return acc.concat(simple);
+              // 极简也失败时，至少保留主提示词里还像题目的部分
+              if (got.length) return acc.concat(got);
+              return ocrFallback();
+            }).catch(function () {
+              return got.length ? acc.concat(got) : ocrFallback();
+            });
           })
           .catch(ocrFallback);
       });
@@ -2317,6 +2357,19 @@
   function truthyFlag(v) {
     return v === true || v === 1 || v === 'true' || v === 'True' || v === '对' || v === '正确';
   }
+  // 判卷硬兜底：免费模型偶尔「写了字就判对」，用规则再核一遍，避免随便写 124 也通过
+  function normAns(s) {
+    return String(s || '').replace(/[\s，。、；：""''（）()【】\[\],.!?！？；:;]/g, '');
+  }
+  function looseSame(a, b) {
+    a = normAns(a); b = normAns(b);
+    if (!a || !b) return false;
+    if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return true;
+    var sb = {}, ua = {}, hit = 0, n = 0;
+    for (var i = 0; i < b.length; i++) sb[b.charAt(i)] = 1;
+    for (var k = 0; k < a.length; k++) { var c = a.charAt(k); if (!ua[c]) { ua[c] = 1; n++; if (sb[c]) hit++; } }
+    return n > 0 && hit / n >= 0.55;
+  }
   // 双判卷：解题过程 + 最终答案，两项都对才算通过
   function gradeAnswer(q, process, studentAns) {
     var qt = QTYPES[qtypeOf(q)];
@@ -2344,12 +2397,25 @@
       var j = JSON.parse(clean.slice(st, en+1));
       var processOk = truthyFlag(j.processOk);
       var answerOk = truthyFlag(j.answerOk);
+      var right = String(j.right||'').trim() || String(q.answer||'').trim();
+      var proc = String(process||'').trim(), ans = String(studentAns||'').trim();
+      var forced = [];
+      // ① 解题过程必须是实质文字：太短、纯数字、纯符号一律不算写过程
+      if (proc.length < 6 || /^[\d\s\W_]+$/.test(proc)) {
+        if (processOk) forced.push('解题过程太简略，不算写出思路');
+        processOk = false;
+      }
+      // ② 短答案与标准答案毫无共同字符时，AI 判对也要推翻（长答案/作文不参与，避免误杀）
+      if (ans && right && ans.length < 20 && !looseSame(ans, right)) {
+        if (answerOk) forced.push('答案与标准答案不一致');
+        answerOk = false;
+      }
       return {
         processOk: processOk, answerOk: answerOk,
         // 两项都对才通过；若 AI 只给了 ok，也要求与两项一致
         ok: processOk && answerOk && (j.ok === undefined || truthyFlag(j.ok)),
-        comment: String(j.comment||'').trim(),
-        right: String(j.right||'').trim() || String(q.answer||'').trim()
+        comment: (String(j.comment||'').trim() + (forced.length ? '（复核：' + forced.join('；') + '）' : '')).trim(),
+        right: right
       };
     });
   }
