@@ -1074,7 +1074,7 @@
     var text = itemTextOf(src, it), ans = itemAnsOf(src, it);
     if (act === 'add') {
       var subj = btn.getAttribute('data-subj');
-      addQuestionSilent(text, ans, subj, '', (it.q || it.qtype), { fromItem: true });
+      addQuestionSilent(text, ans, subj, (src === 'org' ? (it.image || '') : ''), (it.q || it.qtype), { fromItem: true });
       btn.textContent = '已加入' + SUBJECTS[subj].name;
       btn.classList.add('done');
       showSyncTip('已加入「' + SUBJECTS[subj].name + '」错题集');
@@ -1515,8 +1515,10 @@
         var sm = r.match(/科目[：:]\s*(语文|数学|英语)/); if (sm) subj = sm[1]==='数学'?'math':(sm[1]==='英语'?'english':'chinese');
         var am = r.match(/答案[：:]\s*([\s\S]+)/); if (am) ans = am[1].trim();
         ocrBusy = false;
-        addQuestionSilent(clean, ans, subj, dataUrl);
-        finishPhoto('已保存到「' + SUBJECTS[subj].name + '」，AI 已看图识别并解答');
+        // 只列在右侧「识别出的题目」，不直接写入错题集
+        orgItems.push({ n: '识别', t: clean, s: subj, q: 'other', a: ans, image: dataUrl, picked: true });
+        drawOrgItems();
+        finishPhoto('题目已显示在右侧（' + SUBJECTS[subj].name + '），点科目按钮才加入错题集');
       })
       .catch(function () {
         ocrBusy = false;
@@ -1550,13 +1552,16 @@
           var sm = r.match(/科目[：:]\s*(语文|数学|英语)/); if (sm) subj = sm[1]==='数学'?'math':(sm[1]==='英语'?'english':'chinese');
           var am = r.match(/答案[：:]\s*([\s\S]+)/); if (am) ans = am[1].trim();
           ocrBusy = false;
-          addQuestionSilent(clean, ans, subj, window.__curImage__ || '');
-          finishPhoto('已保存到「' + SUBJECTS[subj].name + '」，AI 已自动识别并解答');
+          // 只列在右侧「识别出的题目」，不直接写入错题集
+          orgItems.push({ n: '识别', t: clean, s: subj, q: 'other', a: ans, image: window.__curImage__ || '', picked: true });
+          drawOrgItems();
+          finishPhoto('题目已显示在右侧（' + SUBJECTS[subj].name + '），点科目按钮才加入错题集');
         })
         .catch(function () {
           ocrBusy = false;
-          addQuestionSilent(raw, '（AI 暂时不可用，稍后可在问答里再问）', 'chinese', window.__curImage__ || '');
-          finishPhoto('已保存原始识别结果（AI 暂时忙）');
+          orgItems.push({ n: '识别', t: raw, s: 'chinese', q: 'other', a: '（AI 暂时不可用，稍后可在问答里再问）', image: window.__curImage__ || '', picked: true });
+          drawOrgItems();
+          finishPhoto('原始识别结果已显示在右侧，点科目按钮才加入错题集');
         });
     }).catch(function (err) {
       ocrBusy = false;
