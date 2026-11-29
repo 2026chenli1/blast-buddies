@@ -1748,7 +1748,10 @@ async function handleApi(req: Request, url: URL, connInfo?: Deno.ServeHandlerInf
       try {
         const hit = await customOpenAI(String(body.baseUrl || ''), String(body.apiKey), customVision, makeBody(customVision).messages, 30000);
         if (hit) return jsonResp({ ok: true, text: hit.text, model: hit.model });
-      } catch (_) { /* 回退内置模型 */ }
+        return jsonResp({ ok: false, msg: '自定义识图模型「' + customVision + '」没有返回内容，请在「模型设置」里清空视觉模型名以用内置识图' }, 502);
+      } catch (e) {
+        return jsonResp({ ok: false, msg: '自定义识图模型「' + customVision + '」调用失败：' + String((e as Error).message || '').slice(0, 140) + '。建议清空视觉模型名，改用内置识图。' }, 502);
+      }
     }
     if (!key) return jsonResp({ ok: false, msg: '视觉 AI 尚未配置密钥', configured: false }, 503);
     // 整张试卷 / 挑错题：快版模型在长提示词下会写坏 JSON、还会漏题，改用推理视觉模型求稳
@@ -1784,11 +1787,15 @@ async function handleApi(req: Request, url: URL, connInfo?: Deno.ServeHandlerInf
     if (!messages[0] || !messages[0].content) return jsonResp({ ok: false, msg: '缺少问题' }, 400);
     // 用户自填的 OpenAI 兼容接口：不依赖本站内置 Key，失败自动回退内置智谱
     const customText = body.custom === true ? String(body.customText || '') : '';
+    // 明确配置了自定义接口却失败时直接报错，不再静默用内置智谱冒充，避免用户以为在用自己的模型
     if (customText && String(body.apiKey || '')) {
       try {
         const hit = await customOpenAI(String(body.baseUrl || ''), String(body.apiKey), customText, messages, 30000);
         if (hit) return jsonResp({ ok: true, text: hit.text, model: hit.model });
-      } catch (_) { /* 回退内置模型 */ }
+        return jsonResp({ ok: false, msg: '自定义模型「' + customText + '」没有返回内容，请在「模型设置」换成当前可用的模型' }, 502);
+      } catch (e) {
+        return jsonResp({ ok: false, msg: '自定义模型「' + customText + '」调用失败：' + String((e as Error).message || '').slice(0, 140) + '。可能已下架或额度用尽，请到「模型设置」换一个。' }, 502);
+      }
     }
     if (!key) return jsonResp({ ok: false, msg: 'AI 尚未配置密钥', configured: false }, 503);
     const pickedText = String(body.textModel || 'auto');
