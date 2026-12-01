@@ -617,7 +617,8 @@
   }
   // ---------- 可选大模型：默认用内置免费智谱，也可选具体模型或填自己的 OpenAI 兼容接口 ----------
   var MODEL_KEY = 'houkebang_model_v1';
-  var MODEL_DEFAULT = { text: 'auto', vision: 'auto', custom: false, baseUrl: '', apiKey: '', ctext: '', cvision: '' };
+  // 模型设置只有两个下拉框：图片识别大模型、问答大模型；外加一次性的 OpenRouter Key
+  var MODEL_DEFAULT = { vision: 'zhipu:auto', text: 'zhipu:auto', apiKey: '' };
   function getModelCfg() {
     var c = {};
     try { c = JSON.parse(localStorage.getItem(MODEL_KEY) || '{}') || {}; } catch (e) {}
@@ -627,13 +628,23 @@
     return out;
   }
   function saveModelCfg(c) { localStorage.setItem(MODEL_KEY, JSON.stringify(c)); }
-  // 每次 AI 请求带上当前配置（自定义 Key 只随请求发给后端代理，不写入服务器）
+  function splitModel(v) {
+    var s = String(v || 'zhipu:auto');
+    if (s.indexOf('or:') === 0) return { or: true, id: s.slice(3) };
+    return { or: false, id: s.indexOf('zhipu:') === 0 ? s.slice(6) : s };
+  }
+  // 把两个下拉的取值翻译成后端请求参数（自定义 Key 只随请求发给后端代理，不写入服务器）
   function aiCfg() {
     var c = getModelCfg();
+    var t = splitModel(c.text), v = splitModel(c.vision);
     return {
-      textModel: c.text, visionModel: c.vision,
-      custom: c.custom === true, baseUrl: c.baseUrl, apiKey: c.apiKey,
-      customText: c.ctext, customVision: c.cvision
+      textModel: t.or ? 'auto' : t.id,
+      visionModel: v.or ? 'auto' : v.id,
+      custom: (t.or || v.or) && !!c.apiKey,
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: c.apiKey || '',
+      customText: t.or ? t.id : '',
+      customVision: v.or ? v.id : ''
     };
   }
   function mergeCfg(extra) {
@@ -1010,50 +1021,43 @@
     function opts(list, cur) {
       return list.map(function (x) { return '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
     }
+    var TEXT_OPTS = [
+      ['zhipu:auto','内置智谱 · 自动竞速（免费，推荐）'],
+      ['zhipu:glm-4.5-flash','内置智谱 · GLM-4.5-Flash（稳、推理强）'],
+      ['zhipu:glm-4-flash','内置智谱 · GLM-4-Flash（最快）'],
+      ['zhipu:glm-4.7-flash','内置智谱 · GLM-4.7-Flash（更聪明，常拥挤）'],
+      ['or:baidu/ernie-5.5-flash-preview:free','OpenRouter · 文心 ERNIE 5.5 Flash（中文，推荐）'],
+      ['or:nvidia/nemotron-3.5-lightning:free','OpenRouter · Nemotron 3.5 Lightning（快）'],
+      ['or:nvidia/nemotron-3-ultra-550b-a55b:free','OpenRouter · Nemotron 3 Ultra 550B（推理强）'],
+      ['or:particle-ai/particle-1:free','OpenRouter · Particle-1（也能识图）']
+    ];
+    var VISION_OPTS = [
+      ['zhipu:auto','内置智谱 · 自动（试卷用推理版，免费，推荐）'],
+      ['zhipu:glm-4.1v-thinking-flash','内置智谱 · GLM-4.1V-Thinking（准）'],
+      ['zhipu:glm-4v-flash','内置智谱 · GLM-4V-Flash（快）'],
+      ['or:particle-ai/particle-1:free','OpenRouter · Particle-1（实测读出高考卷 7、8 题）'],
+      ['or:nvidia/nemotron-3.5-super-vl:free','OpenRouter · Nemotron 3.5 Super-VL（识图）']
+    ];
     var html = '<h3 style="margin-top:0">模型设置</h3>' +
-      '<p style="color:var(--muted);font-size:12px;line-height:1.7;">默认用内置<b>免费智谱 GLM</b>，不需要自己申请 Key。也可以指定具体模型，或填入自己的 OpenAI 兼容接口（OpenRouter / 硅基流动 / Gemini / Groq 等）。</p>' +
-      '<label style="' + lab + '">问答模型</label><select id="ms-text" style="' + inp + '">' +
-        opts([['auto','自动（并发竞速，推荐）'],['glm-4.5-flash','glm-4.5-flash（稳、推理强）'],['glm-4.7-flash','glm-4.7-flash（更聪明，常拥挤）'],['glm-4-flash','glm-4-flash（最快）']], c.text) + '</select>' +
-      '<label style="' + lab + '">识别模型</label><select id="ms-vision" style="' + inp + '">' +
-        opts([['auto','自动（试卷用推理版，推荐）'],['glm-4.1v-thinking-flash','glm-4.1v-thinking-flash（准）'],['glm-4v-flash','glm-4v-flash（快）']], c.vision) + '</select>' +
-      '<label style="' + lab + '"><input type="checkbox" id="ms-custom"' + (c.custom ? ' checked' : '') + '> 使用我自己的 API（OpenAI 兼容）</label>' +
-      '<label style="' + lab + '">OpenRouter 免费模型（2026-11-29 实测可用，选中自动填好）</label>' +
-      '<select id="ms-or" style="' + inp + '">' +
-        opts([['','— 不使用 / 保持当前 —'],
-          ['baidu/ernie-5.5-flash-preview:free','文心 ERNIE 5.5 Flash（中文问答，推荐）'],
-          ['nvidia/nemotron-3.5-lightning:free','Nemotron 3.5 Lightning（快）'],
-          ['nvidia/nemotron-3-ultra-550b-a55b:free','Nemotron 3 Ultra 550B（推理强）'],
-          ['particle-ai/particle-1:free','Particle-1（可识图，实测读出高考卷 7、8 两题）'],
-          ['nvidia/nemotron-3.5-super-vl:free','Nemotron 3.5 Super-VL（可识图）']], '') + '</select>' +
-      '<p style="color:#ff9b9b;font-size:11px;line-height:1.6;margin:-4px 0 8px;">注意：deepseek-r1:free、llama-3.3-70b:free、gemma-3-27b:free 均已被 OpenRouter 下架，填了会报错；请选上面的现役模型。</p>' +
-      '<div style="margin-top:8px;">' +
-        '<label style="' + lab + '">Base URL</label><input id="ms-base" style="' + inp + '" placeholder="https://openrouter.ai/api/v1" value="' + escapeHtml(c.baseUrl) + '">' +
-        '<label style="' + lab + '">API Key</label><input id="ms-key" type="password" style="' + inp + '" placeholder="sk-or-v1-..." value="' + escapeHtml(c.apiKey) + '">' +
-        '<label style="' + lab + '">文本模型名</label><input id="ms-ctext" style="' + inp + '" placeholder="例如 baidu/ernie-5.5-flash-preview:free" value="' + escapeHtml(c.ctext) + '">' +
-        '<label style="' + lab + '">视觉模型名（可留空，留空则用内置视觉模型）</label><input id="ms-cvision" style="' + inp + '" placeholder="例如 particle-ai/particle-1:free" value="' + escapeHtml(c.cvision) + '">' +
-      '</div>' +
-      '<p style="color:var(--muted);font-size:11px;line-height:1.6;">Key 只存在本机浏览器，并随请求发给本站后端代理转发，不会写入服务器或源码包。各平台 Key 的获取方式见源码包内的《API-Key获取方式.md》。</p>' +
+      '<p style="color:var(--muted);font-size:12px;line-height:1.7;">两个下拉框分别选<b>图片识别</b>和<b>问答</b>用的大模型。内置智谱免费、不用 Key；选项里带 OpenRouter 的需要在下面填一次 Key。</p>' +
+      '<label style="' + lab + '">① 图片识别大模型</label><select id="ms-vision" style="' + inp + '">' +
+        opts(VISION_OPTS, c.vision) + '</select>' +
+      '<label style="' + lab + '">② 问答大模型</label><select id="ms-text" style="' + inp + '">' +
+        opts(TEXT_OPTS, c.text) + '</select>' +
+      '<label style="' + lab + '">OpenRouter API Key（只有上面选了 OpenRouter 模型才需要）</label>' +
+      '<input id="ms-key" type="password" style="' + inp + '" placeholder="sk-or-v1-..." value="' + escapeHtml(c.apiKey) + '">' +
+      '<p style="color:#ff9b9b;font-size:11px;line-height:1.6;margin:-4px 0 8px;">已下架、别再填：deepseek-r1:free、llama-3.3-70b:free、gemma-3-27b:free；下拉里列的是 2026-11-29 实测可用的现役模型。</p>' +
+      '<p style="color:var(--muted);font-size:11px;line-height:1.6;">Key 只存在本机浏览器，随请求经本站后端代理转发，不写入服务器或源码包。获取方式见源码包内《API-Key获取方式.md》。</p>' +
       '<div class="modal-btns"><button class="btn gold" id="ms-save" type="button">保存</button><button class="btn" id="ms-cancel" type="button">取消</button></div>';
     showModal(html);
-    $('ms-or').onchange = function () {
-      var v = this.value; if (!v) return;
-      $('ms-custom').checked = true;
-      $('ms-base').value = 'https://openrouter.ai/api/v1';
-      $('ms-ctext').value = v;
-      $('ms-cvision').value = /particle-1|super-vl/.test(v) ? v : '';
-    };
     $('ms-cancel').onclick = closeModal;
     $('ms-save').onclick = function () {
-      var cfg = {
-        text: $('ms-text').value, vision: $('ms-vision').value,
-        custom: $('ms-custom').checked,
-        baseUrl: $('ms-base').value.trim(), apiKey: $('ms-key').value.trim(),
-        ctext: $('ms-ctext').value.trim(), cvision: $('ms-cvision').value.trim()
-      };
-      if (cfg.custom && (!cfg.baseUrl || !cfg.apiKey || !cfg.ctext)) {
-        showSyncTip('自定义接口需要 Base URL、API Key 和文本模型名'); return;
+      var t = $('ms-text').value, v = $('ms-vision').value, k = $('ms-key').value.trim();
+      if ((t.indexOf('or:') === 0 || v.indexOf('or:') === 0) && !k) {
+        showSyncTip('选了 OpenRouter 模型，请先填一次 API Key'); return;
       }
-      saveModelCfg(cfg); closeModal(); showSyncTip('模型设置已保存');
+      saveModelCfg({ text: t, vision: v, apiKey: k });
+      closeModal(); showSyncTip('模型设置已保存');
     };
   }
 
